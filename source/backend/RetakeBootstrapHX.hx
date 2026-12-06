@@ -56,11 +56,13 @@ class RetakeBootstrapHX
 			+ '// Compatible con cualquier base de FNF integrada en el motor.\n\n'
 			+ 'function onSongStart(songName, difficulty)\n'
 			+ '{\n'
+			+ '\tRetakeHeatBox.reset();\n'
 			+ '\ttrace("Iniciando canción: " + songName + " [" + difficulty + "]");\n'
 			+ '}\n\n'
 			+ 'function onBeatHit(curBeat)\n'
 			+ '{\n'
-			+ '\t// Respuesta al beat (ideal para sincronizar BeatBox o cámaras)\n'
+			+ '\t// Controla el HeatBox o efectos por beat\n'
+			+ '\tif (RetakeHeatBox.isOverheated()) trace("HeatBox al máximo!");\n'
 			+ '}\n';
 	}
 
