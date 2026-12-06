@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<project>
+	<app title="Retake Engine" file="RetakeEngine" packageName="com.retake.fnf" package="com.retake.fnf" main="Main" version="1.0.0" company="RetakeTeam" />
+	<meta title="Fnf" />
+
+	<window width="1280" height="720" fps="60" background="#000000" hardware="true" vsync="false" />
+	<window if="html5" resizable="true" />
+	<window if="desktop" orientation="landscape" fullscreen="true" borderless="true" resizable="true" vsync="false" />
+	<window if="mobile" orientation="landscape" fullscreen="true" borderless="true" width="0" height="0" resizable="false" />
+
+	<set name="BUILD_DIR" value="export/release" if="release" />
+	<set name="BUILD_DIR" value="export/debug" if="debug" />
+	<classpath name="source" />
+
+	<haxelib name="flixel" />
+	<haxelib name="flixel-addons" />
+	<haxelib name="flixel-ui" />
+	<haxelib name="hscript" />
+
+	<haxedef name="FLX_NO_FOCUS_LOST_SCREEN" />
+	<haxedef name="FLX_NO_DEBUG" if="release" />
+	<haxedef name="NAPE_RELEASE_BUILD" if="release" />
+
+	<!-- Activa solo si existe una carpeta templates/ completa y válida en el repo -->
+	<!-- <template path="templates" if="android" /> -->
+
+	<android permission="android.permission.INTERNET" />
+	<android permission="android.permission.READ_EXTERNAL_STORAGE" />
+	<android permission="android.permission.WRITE_EXTERNAL_STORAGE" />
+	<android permission="android.permission.MANAGE_EXTERNAL_STORAGE" />
+</project>
