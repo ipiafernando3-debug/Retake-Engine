@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<project>
+	<!-- Configuración principal de Retake Engine -->
+	<app title="Retake Engine" file="RetakeEngine" packageName="com.retake.fnf" package="com.retake.fnf" main="Main" version="1.0.0" company="RetakeTeam" />
+	
+	<!-- Nombre visible debajo del ícono de la aplicación -->
+	<meta title="Fnf" />
+
+	<!-- Ventana y pantalla completa -->
+	<window width="1280" height="720" fps="60" background="#000000" hardware="true" vsync="false" />
+	<window if="html5" resizable="true" />
+	<window if="desktop" orientation="landscape" fullscreen="true" resizable="true" vsync="false" />
+	<window if="mobile" orientation="landscape" fullscreen="true" width="0" height="0" resizable="false" />
+
+	<!-- Rutas del código y recursos -->
+	<set name="BUILD_DIR" value="export/release" if="release" />
+	<set name="BUILD_DIR" value="export/debug" if="debug" />
+	<classpath name="source" />
+
+	<!-- Librerías necesarias -->
+	<haxelib name="flixel" />
+	<haxelib name="flixel-addons" />
+	<haxelib name="flixel-ui" />
+	<haxelib name="hscript" />
+
+	<!-- Optimización de compilación -->
+	<haxedef name="FLX_NO_FOCUS_LOST_SCREEN" />
+	<haxedef name="FLX_NO_DEBUG" if="release" />
+	<haxedef name="NAPE_RELEASE_BUILD" if="release" />
+</project>
