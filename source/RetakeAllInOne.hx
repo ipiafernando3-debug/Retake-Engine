@@ -75,32 +75,7 @@ class RetakeAllInOne extends Sprite
 		applyFullscreen();
 	}
 
-	public static function hasRealStorageAccess():Bool
-	{
-		#if android
-		try
-		{
-			var testRoot:String = "/storage/emulated/0/.re/";
-			if (!FileSystem.exists(testRoot))
-			{
-				FileSystem.createDirectory(testRoot);
-			}
-			var probeFile:String = testRoot + ".perm_test";
-			File.saveContent(probeFile, "ok");
-			if (FileSystem.exists(probeFile))
-			{
-				FileSystem.deleteFile(probeFile);
-				return true;
-			}
-		}
-		catch (_:Dynamic) {}
-		return false;
-		#else
-		return true;
-		#end
-	}
-
-	public static function requestStoragePermissionIfNeeded():Void
+		public static function requestStoragePermissionIfNeeded():Void
 	{
 		#if android
 		if (hasRealStorageAccess())
@@ -109,6 +84,73 @@ class RetakeAllInOne extends Sprite
 			lastStatusMessage = "Acceso a archivos concedido en /storage/emulated/0/.re/";
 			return;
 		}
+
+		try
+		{
+			var getInstance = JNI.createStaticMethod("org/haxe/lime/GameActivity", "getInstance", "()Lorg/haxe/lime/GameActivity;");
+			if (getInstance != null)
+			{
+				var activity:Dynamic = getInstance();
+				if (activity != null)
+				{
+					var perms:Array<String> = [
+						"android.permission.READ_EXTERNAL_STORAGE",
+						"android.permission.WRITE_EXTERNAL_STORAGE"
+					];
+					var reqPerm = JNI.createMemberMethod("android/app/Activity", "requestPermissions", "([Ljava/lang/String;I)V");
+					if (reqPerm != null)
+					{
+						reqPerm(activity, perms, 1001);
+					}
+
+					var sdkField = JNI.createStaticField("android/os/Build$VERSION", "SDK_INT", "I");
+					var sdkInt:Int = 0;
+					if (sdkField != null)
+					{
+						try
+						{
+							sdkInt = Std.int(Reflect.field(sdkField, "value"));
+						}
+						catch (_:Dynamic)
+						{
+							sdkInt = 30;
+						}
+					}
+
+					if (sdkInt >= 30)
+					{
+						var intentCtor = JNI.createMemberMethod("android/content/Intent", "<init>", "(Ljava/lang/String;Landroid/net/Uri;)V");
+						var uriParse = JNI.createStaticMethod("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;");
+						if (intentCtor != null && uriParse != null)
+						{
+							var uriObj:Dynamic = uriParse("package:com.retake.fnf");
+							var intentObj:Dynamic = intentCtor("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION", uriObj);
+							var startActivity = JNI.createMemberMethod("android/app/Activity", "startActivity", "(Landroid/content/Intent;)V");
+							if (intentObj != null && startActivity != null)
+							{
+								startActivity(activity, intentObj);
+								storageGranted = false;
+								lastStatusMessage = "Activa 'Permitir acceso a administrar todos los archivos' y vuelve al juego.";
+								return;
+							}
+						}
+					}
+
+					storageGranted = false;
+					lastStatusMessage = "Permiso de archivos solicitado. Toca Permitir en el cuadro de Android.";
+					return;
+				}
+			}
+		}
+		catch (e:Dynamic)
+		{
+			lastStatusMessage = "Aviso al pedir permiso: " + Std.string(e);
+		}
+		#else
+		storageGranted = true;
+		lastStatusMessage = "Almacenamiento local listo.";
+		#end
+	}
 
 		try
 		{
