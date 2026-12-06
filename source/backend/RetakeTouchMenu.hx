@@ -10,12 +10,6 @@ class RetakeTouchMenu
 	private static var totalDragY:Float = 0;
 	private static var isDragging:Bool = false;
 
-	/**
-	 * Devuelve el índice tocado si el usuario toca o hace clic sobre un elemento del grupo.
-	 * @param items Grupo de sprites/elementos del menú
-	 * @param currentSelected Índice actualmente seleccionado
-	 * @param confirmOnSameTap Si toca la opción ya seleccionada, devuelve confirmSelected = true
-	 */
 	public static function checkTapSelection(items:FlxTypedGroup<FlxSprite>, currentSelected:Int):{index:Int, confirmed:Bool}
 	{
 		var result = {index: -1, confirmed: false};
@@ -52,9 +46,6 @@ class RetakeTouchMenu
 		return result;
 	}
 
-	/**
-	 * Devuelve el desplazamiento vertical al deslizar con el dedo para listas (como Freeplay o StoryMenu).
-	 */
 	public static function getScrollDelta():Float
 	{
 		if (FlxG.mouse.pressed)
