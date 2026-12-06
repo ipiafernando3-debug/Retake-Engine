@@ -46,7 +46,9 @@ class RetakeBootstrapHX
 			+ '}\n\n'
 			+ 'function onMenuUpdate(elapsed)\n'
 			+ '{\n'
-			+ '\t// Lógica táctil o animaciones personalizadas en menús\n'
+			+ '\t// Desplazamiento táctil con HeatBox\n'
+			+ '\tvar scroll = RetakeHeatBox.getMenuScrollDelta();\n'
+			+ '\tif (scroll != 0) trace("Desplazamiento táctil: " + scroll);\n'
 			+ '}\n';
 	}
 
@@ -56,13 +58,12 @@ class RetakeBootstrapHX
 			+ '// Compatible con cualquier base de FNF integrada en el motor.\n\n'
 			+ 'function onSongStart(songName, difficulty)\n'
 			+ '{\n'
-			+ '\tRetakeHeatBox.reset();\n'
 			+ '\ttrace("Iniciando canción: " + songName + " [" + difficulty + "]");\n'
 			+ '}\n\n'
-			+ 'function onBeatHit(curBeat)\n'
+			+ 'function onUpdate(elapsed)\n'
 			+ '{\n'
-			+ '\t// Controla el HeatBox o efectos por beat\n'
-			+ '\tif (RetakeHeatBox.isOverheated()) trace("HeatBox al máximo!");\n'
+			+ '\t// Controles táctiles por carril con HeatBox (0 = Izq, 1 = Abajo, 2 = Arriba, 3 = Der)\n'
+			+ '\tRetakeHeatBox.updateGameplay();\n'
 			+ '}\n';
 	}
 
