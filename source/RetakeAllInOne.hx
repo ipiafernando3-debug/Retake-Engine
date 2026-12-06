@@ -75,7 +75,32 @@ class RetakeAllInOne extends Sprite
 		applyFullscreen();
 	}
 
-			public static function requestStoragePermissionIfNeeded():Void
+	public static function hasRealStorageAccess():Bool
+	{
+		#if android
+		try
+		{
+			var testRoot:String = "/storage/emulated/0/.re/";
+			if (!FileSystem.exists(testRoot))
+			{
+				FileSystem.createDirectory(testRoot);
+			}
+			var probeFile:String = testRoot + ".perm_test";
+			File.saveContent(probeFile, "ok");
+			if (FileSystem.exists(probeFile))
+			{
+				FileSystem.deleteFile(probeFile);
+				return true;
+			}
+		}
+		catch (_:Dynamic) {}
+		return false;
+		#else
+		return true;
+		#end
+	}
+
+	public static function requestStoragePermissionIfNeeded():Void
 	{
 		#if android
 		if (hasRealStorageAccess())
@@ -470,7 +495,6 @@ class RetakeStartState extends FlxState
 		txt.color = FlxColor.WHITE;
 		add(txt);
 
-		// Botón para pedir/reintentar permiso de archivos y crear carpetas
 		permBtn = new FlxSprite(30, 140);
 		permBtn.makeGraphic(360, 48, 0xFF2B4C7E);
 		add(permBtn);
@@ -480,7 +504,6 @@ class RetakeStartState extends FlxState
 		permTxt.color = FlxColor.WHITE;
 		add(permTxt);
 
-		// Botón para descargar recursos base/mod de ejemplo en .re/
 		dlBtn = new FlxSprite(410, 140);
 		dlBtn.makeGraphic(390, 48, 0xFF2E6F40);
 		add(dlBtn);
@@ -517,7 +540,6 @@ class RetakeStartState extends FlxState
 				RetakeAllInOne.requestStoragePermissionIfNeeded();
 				RetakeAllInOne.setupFolders();
 
-				// Ejemplo de descarga de archivos JSON/scripts base hacia .re/assets/ y .re/mods/
 				var samplePack:Array<{url:String, relPath:String}> = [
 					{
 						url: "https://raw.githubusercontent.com/HaxeFoundation/haxe/development/README.md",
@@ -727,48 +749,165 @@ class AllInOneWeekEditor extends FlxState
 		refresh();
 	}
 
-	override public function update(elapsed:Float):Void
+		override public function update(elapsed:Float):Void
 	{
 		super.update(elapsed);
 
 		if (FlxG.mouse.justPressed)
 		{
-			var idx:Int = sprites.length - 1;
-			while (idx >= 0)
+			if (FlxG.mouse.overlaps(permBtn))
 			{
-				if (FlxG.mouse.overlaps(sprites[idx]))
-				{
-					selected = idx;
-					dragging = true;
-					break;
-				}
-				idx--;
+				RetakeAllInOne.requestStoragePermissionIfNeeded();
+				RetakeAllInOne.setupFolders();
+				statusTxt.text = "Estado: " + RetakeAllInOne.lastStatusMessage;
+			}
+			else if (FlxG.mouse.overlaps(dlBtn))
+			{
+				RetakeAllInOne.requestStoragePermissionIfNeeded();
+				RetakeAllInOne.setupFolders();
+
+				var samplePack:Array<{url:String, relPath:String}> = [
+					{
+						url: "https://raw.githubusercontent.com/HaxeFoundation/haxe/development/README.md",
+						relPath: "assets/scripts/readme_check.txt"
+					}
+				];
+				RetakeAllInOne.downloadResourcePack(samplePack);
+				statusTxt.text = "Estado: " + RetakeAllInOne.lastStatusMessage;
 			}
 		}
+	}
+}
 
-		if (dragging && FlxG.mouse.pressed && selected >= 0)
+class RetakeFloatingEButton extends FlxSpriteGroup
+{
+	private var box:FlxSprite;
+	private var label:FlxText;
+	private var onPress:Void->Void;
+
+	public function new(callback:Void->Void)
+	{
+		super(FlxG.width - 88, 24);
+		onPress = callback;
+
+		box = new FlxSprite(0, 0);
+		box.makeGraphic(64, 64, 0xFF282840);
+		box.scrollFactor.set(0, 0);
+		add(box);
+
+		label = new FlxText(0, 16, 64, "(E)");
+		label.setFormat(null, 24, FlxColor.WHITE, CENTER);
+		label.scrollFactor.set(0, 0);
+		add(label);
+	}
+
+	override public function update(elapsed:Float):Void
+	{
+		super.update(elapsed);
+		if (FlxG.mouse.justPressed && FlxG.mouse.overlaps(box))
 		{
-			pieces[selected].x = Math.round(FlxG.mouse.x - sprites[selected].width * 0.5);
-			pieces[selected].y = Math.round(FlxG.mouse.y - sprites[selected].height * 0.5);
-			sprites[selected].setPosition(pieces[selected].x, pieces[selected].y);
-			refresh();
+			if (onPress != null) onPress();
 		}
+	}
+}
 
-		if (FlxG.mouse.justReleased)
-		{
-			dragging = false;
-		}
+class RetakeEditorSelectorState extends FlxState
+{
+	private var names:Array<String> = [
+		"1. Chart Editor",
+		"2. Week Editor",
+		"3. Character Editor",
+		"4. Stage Editor (Tiempo Real)",
+		"5. Menu Editor (Title / Main / Story / Freeplay)"
+	];
+	private var buttons:FlxTypedGroup<FlxSprite>;
+	private var modCycleBox:FlxSprite;
+	private var modCycleText:FlxText;
+	private var modsList:Array<String>;
+	private var modIndex:Int = 0;
 
-		if (FlxG.keys.justPressed.S)
+	override public function create():Void
+	{
+		super.create();
+		FlxG.camera.bgColor = 0xFF141420;
+
+		modsList = RetakeAllInOne.getAvailableMods();
+		var foundIdx = modsList.indexOf(RetakeAllInOne.activeMod);
+		if (foundIdx != -1) modIndex = foundIdx;
+
+		var title = new FlxText(24, 20, FlxG.width - 48, "EDITORES DE RETAKE ENGINE - TOCA UNO PARA ABRIR");
+		title.size = 22;
+		title.color = FlxColor.WHITE;
+		add(title);
+
+		modCycleBox = new FlxSprite(24, 54);
+		modCycleBox.makeGraphic(480, 34, 0xFF33334D);
+		add(modCycleBox);
+
+		modCycleText = new FlxText(34, 60, 460, "");
+		modCycleText.size = 15;
+		modCycleText.color = 0xFFFFD166;
+		add(modCycleText);
+		refreshModLabel();
+
+		buttons = new FlxTypedGroup<FlxSprite>();
+		add(buttons);
+
+		for (i in 0...names.length)
 		{
-			var outPath = RetakeAllInOne.getTargetDataFolder("stages") + "stage_retake.json";
-			RetakeAllInOne.saveJsonFile(outPath, {pieces: pieces});
+			var y:Float = 104 + (i * 76);
+			var btn = new FlxSprite(24, y);
+			btn.makeGraphic(Std.int(Math.min(780, FlxG.width - 48)), 62, 0xFF26263A);
+			buttons.add(btn);
+
+			var t = new FlxText(40, y + 17, 740, names[i]);
+			t.size = 20;
+			t.color = FlxColor.WHITE;
+			add(t);
 		}
 	}
 
-	private function refresh():Void
+	private function refreshModLabel():Void
 	{
-		hud.text = "STAGE EDITOR (TIEMPO REAL)\nArrastra el fondo o las piezas en vivo (soporta PNG en .re/images/stages/ o del mod).\nPieza: " + pieces[selected].name + " (" + pieces[selected].x + ", " + pieces[selected].y + ")\n[S] Guardar";
+		var current = modsList[modIndex];
+		RetakeAllInOne.activeMod = (current != null) ? current : "";
+		var destino = RetakeAllInOne.activeMod == "" ? "Base (.re/assets/)" : "Mod: " + RetakeAllInOne.activeMod;
+		modCycleText.text = "Destino guardado: " + destino + "  [Toca aqui para cambiar]";
+	}
+
+	override public function update(elapsed:Float):Void
+	{
+		super.update(elapsed);
+		if (FlxG.mouse.justPressed)
+		{
+			if (FlxG.mouse.overlaps(modCycleBox))
+			{
+				modIndex = (modIndex + 1) % modsList.length;
+				refreshModLabel();
+				return;
+			}
+
+			for (i in 0...buttons.length)
+			{
+				if (FlxG.mouse.overlaps(buttons.members[i]))
+				{
+					openEditor(i);
+					break;
+				}
+			}
+		}
+	}
+
+	private function openEditor(index:Int):Void
+	{
+		switch (index)
+		{
+			case 0: FlxG.switchState(new AllInOneChartEditor());
+			case 1: FlxG.switchState(new AllInOneWeekEditor());
+			case 2: FlxG.switchState(new AllInOneCharacterEditor());
+			case 3: FlxG.switchState(new AllInOneStageEditor());
+			case 4: FlxG.switchState(new AllInOneMenuEditor());
+		}
 	}
 }
 
