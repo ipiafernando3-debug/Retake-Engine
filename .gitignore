@@ -1,0 +1,18 @@
+# Carpetas de compilación y salidas
+export/
+Export/
+bin/
+obj/
+*.exe
+*.apk
+*.aab
+*.ipa
+
+# Librerías locales y caché
+.haxelib/
+.vscode/
+*.log
+
+# Carpetas externas del usuario/mod si se generan dentro del repo
+.re/crash/
+.re/save/
