@@ -75,9 +75,41 @@ class RetakeAllInOne extends Sprite
 		applyFullscreen();
 	}
 
+	public static function hasRealStorageAccess():Bool
+	{
+		#if android
+		try
+		{
+			var testRoot:String = "/storage/emulated/0/.re/";
+			if (!FileSystem.exists(testRoot))
+			{
+				FileSystem.createDirectory(testRoot);
+			}
+			var probeFile:String = testRoot + ".perm_test";
+			File.saveContent(probeFile, "ok");
+			if (FileSystem.exists(probeFile))
+			{
+				FileSystem.deleteFile(probeFile);
+				return true;
+			}
+		}
+		catch (_:Dynamic) {}
+		return false;
+		#else
+		return true;
+		#end
+	}
+
 	public static function requestStoragePermissionIfNeeded():Void
 	{
 		#if android
+		if (hasRealStorageAccess())
+		{
+			storageGranted = true;
+			lastStatusMessage = "Acceso a archivos concedido en /storage/emulated/0/.re/";
+			return;
+		}
+
 		try
 		{
 			var getInstance = JNI.createStaticMethod("org/haxe/lime/GameActivity", "getInstance", "()Lorg/haxe/lime/GameActivity;");
@@ -94,10 +126,32 @@ class RetakeAllInOne extends Sprite
 					if (reqPerm != null)
 					{
 						reqPerm(activity, perms, 1001);
-						storageGranted = true;
-						lastStatusMessage = "Permiso de almacenamiento solicitado en Android.";
+					}
+
+					var sdkIntField = JNI.createStaticField("android/os/Build$VERSION", "SDK_INT", "I");
+					var sdkInt:Int = (sdkIntField != null) ? Std.int(sdkIntField) : 0;
+					if (sdkInt >= 30)
+					{
+						var intentObj:Dynamic = JNI.createObject("android/content/Intent", "()V", []);
+						var setAction = JNI.createMemberMethod("android/content/Intent", "setAction", "(Ljava/lang/String;)Landroid/content/Intent;");
+						setAction(intentObj, "android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION");
+
+						var uriParse = JNI.createStaticMethod("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;");
+						var uriObj:Dynamic = uriParse("package:com.retake.fnf");
+						var setData = JNI.createMemberMethod("android/content/Intent", "setData", "(Landroid/net/Uri;)Landroid/content/Intent;");
+						setData(intentObj, uriObj);
+
+						var startActivity = JNI.createMemberMethod("android/app/Activity", "startActivity", "(Landroid/content/Intent;)V");
+						startActivity(activity, intentObj);
+
+						storageGranted = false;
+						lastStatusMessage = "Activa 'Permitir acceso a administrar todos los archivos' y vuelve al juego.";
 						return;
 					}
+
+					storageGranted = false;
+					lastStatusMessage = "Permiso de archivos solicitado. Toca Permitir en el cuadro de Android.";
+					return;
 				}
 			}
 		}
@@ -681,124 +735,6 @@ class AllInOneWeekEditor extends FlxState
 		FlxG.camera.bgColor = 0xFF181522;
 		hud = new FlxText(24, 24, FlxG.width - 48, "");
 		hud.size = 20;
-		hud.color = FlxColor.WHITE;
-		add(hud);
-		refresh();
-	}
-
-	override public function update(elapsed:Float):Void
-	{
-		super.update(elapsed);
-		if (FlxG.keys.justPressed.H)
-		{
-			hideBaseWeeks = !hideBaseWeeks;
-			refresh();
-		}
-		if (FlxG.keys.justPressed.S)
-		{
-			var outPath = RetakeAllInOne.getTargetDataFolder("weeks") + "week_retake.json";
-			RetakeAllInOne.saveJsonFile(outPath, {
-				weekName: "week-retake",
-				hideBaseWeeks: hideBaseWeeks
-			});
-		}
-	}
-
-	private function refresh():Void
-	{
-		hud.text = "WEEK EDITOR\n\nhideBaseWeeks: " + (hideBaseWeeks ? "SI" : "NO") + "\n[H] Cambiar hideBaseWeeks\n[S] Guardar";
-	}
-}
-
-class AllInOneCharacterEditor extends FlxState
-{
-	private var spriteChar:FlxSprite;
-	private var offX:Float = 0;
-	private var offY:Float = 0;
-	private var hud:FlxText;
-
-	override public function create():Void
-	{
-		super.create();
-		FlxG.camera.bgColor = 0xFF1C1C28;
-		spriteChar = new FlxSprite(FlxG.width * 0.5 - 80, FlxG.height * 0.5 - 110);
-		spriteChar.makeGraphic(160, 220, 0xFF4ECDC4);
-		add(spriteChar);
-
-		hud = new FlxText(24, 24, 500, "");
-		hud.size = 18;
-		hud.color = FlxColor.WHITE;
-		add(hud);
-		refresh();
-	}
-
-	override public function update(elapsed:Float):Void
-	{
-		super.update(elapsed);
-		if (FlxG.keys.justPressed.LEFT) offX -= 5;
-		if (FlxG.keys.justPressed.RIGHT) offX += 5;
-		if (FlxG.keys.justPressed.UP) offY -= 5;
-		if (FlxG.keys.justPressed.DOWN) offY += 5;
-
-		spriteChar.x = (FlxG.width * 0.5 - 80) + offX;
-		spriteChar.y = (FlxG.height * 0.5 - 110) + offY;
-		refresh();
-
-		if (FlxG.keys.justPressed.S)
-		{
-			var outPath = RetakeAllInOne.getTargetDataFolder("characters") + "char_retake.json";
-			RetakeAllInOne.saveJsonFile(outPath, {
-				offsetX: offX,
-				offsetY: offY
-			});
-		}
-	}
-
-	private function refresh():Void
-	{
-		hud.text = "CHARACTER EDITOR\nOffset X: " + offX + " | Offset Y: " + offY + "\n[Flechas] Mover\n[S] Guardar";
-	}
-}
-
-class AllInOneStageEditor extends FlxState
-{
-	private var pieces:Array<{name:String, x:Float, y:Float}> = [
-		{name: "bg.png", x: 140, y: 90},
-		{name: "prop1.png", x: 300, y: 260},
-		{name: "prop2.png", x: 650, y: 320}
-	];
-	private var sprites:Array<FlxSprite> = [];
-	private var selected:Int = 0;
-	private var dragging:Bool = false;
-	private var hud:FlxText;
-
-	override public function create():Void
-	{
-		super.create();
-		FlxG.camera.bgColor = 0xFF101016;
-
-		for (i in 0...pieces.length)
-		{
-			var p = pieces[i];
-			var s = new FlxSprite(p.x, p.y);
-			var bmp = RetakeAllInOne.loadBitmapSafe(p.name);
-			if (bmp != null)
-			{
-				s.loadGraphic(bmp);
-			}
-			else
-			{
-				var w = (i == 0) ? 900 : 180;
-				var h = (i == 0) ? 500 : 130;
-				var col = (i == 0) ? 0xFF232738 : (i == 1 ? 0xFFFFD166 : 0xFF06D6A0);
-				s.makeGraphic(w, h, col);
-			}
-			add(s);
-			sprites.push(s);
-		}
-
-		hud = new FlxText(20, 20, 620, "");
-		hud.size = 16;
 		hud.color = FlxColor.WHITE;
 		add(hud);
 		refresh();
