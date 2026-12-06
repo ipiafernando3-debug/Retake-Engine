@@ -75,7 +75,7 @@ class RetakeAllInOne extends Sprite
 		applyFullscreen();
 	}
 
-		public static function requestStoragePermissionIfNeeded():Void
+			public static function requestStoragePermissionIfNeeded():Void
 	{
 		#if android
 		if (hasRealStorageAccess())
@@ -134,61 +134,6 @@ class RetakeAllInOne extends Sprite
 								return;
 							}
 						}
-					}
-
-					storageGranted = false;
-					lastStatusMessage = "Permiso de archivos solicitado. Toca Permitir en el cuadro de Android.";
-					return;
-				}
-			}
-		}
-		catch (e:Dynamic)
-		{
-			lastStatusMessage = "Aviso al pedir permiso: " + Std.string(e);
-		}
-		#else
-		storageGranted = true;
-		lastStatusMessage = "Almacenamiento local listo.";
-		#end
-	}
-
-		try
-		{
-			var getInstance = JNI.createStaticMethod("org/haxe/lime/GameActivity", "getInstance", "()Lorg/haxe/lime/GameActivity;");
-			if (getInstance != null)
-			{
-				var activity:Dynamic = getInstance();
-				if (activity != null)
-				{
-					var perms:Array<String> = [
-						"android.permission.READ_EXTERNAL_STORAGE",
-						"android.permission.WRITE_EXTERNAL_STORAGE"
-					];
-					var reqPerm = JNI.createMemberMethod("android/app/Activity", "requestPermissions", "([Ljava/lang/String;I)V");
-					if (reqPerm != null)
-					{
-						reqPerm(activity, perms, 1001);
-					}
-
-					var sdkIntField = JNI.createStaticField("android/os/Build$VERSION", "SDK_INT", "I");
-					var sdkInt:Int = (sdkIntField != null) ? Std.int(sdkIntField) : 0;
-					if (sdkInt >= 30)
-					{
-						var intentObj:Dynamic = JNI.createObject("android/content/Intent", "()V", []);
-						var setAction = JNI.createMemberMethod("android/content/Intent", "setAction", "(Ljava/lang/String;)Landroid/content/Intent;");
-						setAction(intentObj, "android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION");
-
-						var uriParse = JNI.createStaticMethod("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;");
-						var uriObj:Dynamic = uriParse("package:com.retake.fnf");
-						var setData = JNI.createMemberMethod("android/content/Intent", "setData", "(Landroid/net/Uri;)Landroid/content/Intent;");
-						setData(intentObj, uriObj);
-
-						var startActivity = JNI.createMemberMethod("android/app/Activity", "startActivity", "(Landroid/content/Intent;)V");
-						startActivity(activity, intentObj);
-
-						storageGranted = false;
-						lastStatusMessage = "Activa 'Permitir acceso a administrar todos los archivos' y vuelve al juego.";
-						return;
 					}
 
 					storageGranted = false;
