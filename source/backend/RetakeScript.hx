@@ -39,6 +39,7 @@ class RetakeScript
 	{
 		interp.variables.set("FlxG", FlxG);
 		interp.variables.set("RetakePaths", RetakePaths);
+		interp.variables.set("RetakeFullscreen", RetakeFullscreen);
 		interp.variables.set("trace", function(msg:Dynamic) {
 			trace("[RetakeHX] " + Std.string(msg));
 		});
