@@ -1,38 +1,83 @@
-	public static function hasRealStorageAccess():Bool
+package;
+
+import flixel.FlxG;
+import flixel.FlxGame;
+import flixel.FlxSprite;
+import flixel.FlxState;
+import flixel.group.FlxGroup.FlxTypedGroup;
+import flixel.group.FlxSpriteGroup;
+import flixel.text.FlxText;
+import flixel.util.FlxColor;
+import haxe.Http;
+import haxe.Json;
+import openfl.Lib;
+import openfl.display.BitmapData;
+import openfl.display.Sprite;
+import openfl.display.StageDisplayState;
+import openfl.events.Event;
+import openfl.events.UncaughtErrorEvent;
+import sys.FileSystem;
+import sys.io.File;
+
+#if android
+import lime.system.JNI;
+#end
+
+class RetakeAllInOne extends Sprite
+{
+	public static var gameWidth:Int = 1280;
+	public static var gameHeight:Int = 720;
+	public static var framerate:Int = 60;
+
+	public static var rootDir:String = "";
+	public static var assetsDir:String = "";
+	public static var modsDir:String = "";
+	public static var crashDir:String = "";
+	public static var saveDir:String = "";
+	public static var activeMod:String = "";
+
+	public static var storageGranted:Bool = false;
+	public static var lastStatusMessage:String = "";
+
+	public function new()
 	{
-		#if android
-		try
+		super();
+		if (stage != null)
 		{
-			var testRoot:String = "/storage/emulated/0/.re/";
-			if (!FileSystem.exists(testRoot))
-			{
-				FileSystem.createDirectory(testRoot);
-			}
-			var probeFile:String = testRoot + ".perm_test";
-			File.saveContent(probeFile, "ok");
-			if (FileSystem.exists(probeFile))
-			{
-				FileSystem.deleteFile(probeFile);
-				return true;
-			}
+			startAll();
 		}
-		catch (_:Dynamic) {}
-		return false;
-		#else
-		return true;
-		#end
+		else
+		{
+			addEventListener(Event.ADDED_TO_STAGE, onAddedToStage);
+		}
+	}
+
+	private function onAddedToStage(e:Event):Void
+	{
+		removeEventListener(Event.ADDED_TO_STAGE, onAddedToStage);
+		startAll();
+	}
+
+	private function startAll():Void
+	{
+		Lib.current.loaderInfo.uncaughtErrorEvents.addEventListener(UncaughtErrorEvent.UNCAUGHT_ERROR, onUncaughtError);
+
+		requestStoragePermissionIfNeeded();
+		setupFolders();
+		createBaseScripts();
+
+		var w:Int = Lib.current.stage.stageWidth > 0 ? Lib.current.stage.stageWidth : gameWidth;
+		var h:Int = Lib.current.stage.stageHeight > 0 ? Lib.current.stage.stageHeight : gameHeight;
+
+		var game:FlxGame = new FlxGame(w, h, RetakeStartState, framerate, framerate, true, false);
+		addChild(game);
+
+		applyFullscreen();
 	}
 
 	public static function requestStoragePermissionIfNeeded():Void
 	{
 		#if android
-		if (hasRealStorageAccess())
-		{
-			storageGranted = true;
-			lastStatusMessage = "Acceso a archivos concedido en /storage/emulated/0/.re/";
-			return;
-		}
-
 		try
 		{
 			var getInstance = JNI.createStaticMethod("org/haxe/lime/GameActivity", "getInstance", "()Lorg/haxe/lime/GameActivity;");
@@ -41,7 +86,6 @@
 				var activity:Dynamic = getInstance();
 				if (activity != null)
 				{
-					// 1) Solicitud estándar de permisos de lectura/escritura
 					var perms:Array<String> = [
 						"android.permission.READ_EXTERNAL_STORAGE",
 						"android.permission.WRITE_EXTERNAL_STORAGE"
@@ -50,40 +94,16 @@
 					if (reqPerm != null)
 					{
 						reqPerm(activity, perms, 1001);
-					}
-
-					// 2) En Android 11+ (API 30+), abrir ajustes de acceso a todos los archivos si aún no puede escribir en /storage/emulated/0/
-					var sdkIntField = JNI.createStaticField("android/os/Build$VERSION", "SDK_INT", "I");
-					var sdkInt:Int = (sdkIntField != null) ? Std.int(sdkIntField) : 0;
-					if (sdkInt >= 30)
-					{
-						var intentClass = JNI.createStaticMethod("android/content/Intent", "new", "()V");
-						var intentObj:Dynamic = JNI.createObject("android/content/Intent", "()V", []);
-						var setAction = JNI.createMemberMethod("android/content/Intent", "setAction", "(Ljava/lang/String;)Landroid/content/Intent;");
-						setAction(intentObj, "android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION");
-
-						var uriParse = JNI.createStaticMethod("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;");
-						var uriObj:Dynamic = uriParse("package:com.retake.fnf");
-						var setData = JNI.createMemberMethod("android/content/Intent", "setData", "(Landroid/net/Uri;)Landroid/content/Intent;");
-						setData(intentObj, uriObj);
-
-						var startActivity = JNI.createMemberMethod("android/app/Activity", "startActivity", "(Landroid/content/Intent;)V");
-						startActivity(activity, intentObj);
-
-						storageGranted = false;
-						lastStatusMessage = "Activa 'Permitir acceso a administrar todos los archivos' para Fnf y vuelve al juego.";
+						storageGranted = true;
+						lastStatusMessage = "Permiso de almacenamiento solicitado en Android.";
 						return;
 					}
-
-										storageGranted = false;
-					lastStatusMessage = "Permiso de archivos solicitado. Toca Permitir en el cuadro de Android.";
-					return;
 				}
 			}
 		}
 		catch (e:Dynamic)
 		{
-			lastStatusMessage = "No se pudo abrir el cuadro de permisos: " + Std.string(e);
+			lastStatusMessage = "Aviso al pedir permiso: " + Std.string(e);
 		}
 		#else
 		storageGranted = true;
@@ -153,6 +173,10 @@
 		}
 	}
 
+	/**
+	 * Descarga un archivo de red hacia una ruta local si no existe o si se fuerza.
+	 * Útil para bajar assets/mods faltantes hacia .re/assets/ o .re/mods/.
+	 */
 	public static function downloadFileTo(url:String, destPath:String, overwrite:Bool = false):Bool
 	{
 		if (url == null || StringTools.trim(url) == "") return false;
@@ -202,6 +226,9 @@
 		return false;
 	}
 
+	/**
+	 * Descarga un paquete/lista de recursos clave (URL -> ruta relativa dentro de .re/).
+	 */
 	public static function downloadResourcePack(items:Array<{url:String, relPath:String}>):Int
 	{
 		setupFolders();
@@ -402,6 +429,7 @@ class RetakeStartState extends FlxState
 		txt.color = FlxColor.WHITE;
 		add(txt);
 
+		// Botón para pedir/reintentar permiso de archivos y crear carpetas
 		permBtn = new FlxSprite(30, 140);
 		permBtn.makeGraphic(360, 48, 0xFF2B4C7E);
 		add(permBtn);
@@ -411,6 +439,7 @@ class RetakeStartState extends FlxState
 		permTxt.color = FlxColor.WHITE;
 		add(permTxt);
 
+		// Botón para descargar recursos base/mod de ejemplo en .re/
 		dlBtn = new FlxSprite(410, 140);
 		dlBtn.makeGraphic(390, 48, 0xFF2E6F40);
 		add(dlBtn);
@@ -447,6 +476,7 @@ class RetakeStartState extends FlxState
 				RetakeAllInOne.requestStoragePermissionIfNeeded();
 				RetakeAllInOne.setupFolders();
 
+				// Ejemplo de descarga de archivos JSON/scripts base hacia .re/assets/ y .re/mods/
 				var samplePack:Array<{url:String, relPath:String}> = [
 					{
 						url: "https://raw.githubusercontent.com/HaxeFoundation/haxe/development/README.md",
