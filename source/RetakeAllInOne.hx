@@ -8,6 +8,7 @@ import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.group.FlxSpriteGroup;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
+import haxe.Http;
 import haxe.Json;
 import openfl.Lib;
 import openfl.display.BitmapData;
@@ -35,6 +36,9 @@ class RetakeAllInOne extends Sprite
 	public static var saveDir:String = "";
 	public static var activeMod:String = "";
 
+	public static var storageGranted:Bool = false;
+	public static var lastStatusMessage:String = "";
+
 	public function new()
 	{
 		super();
@@ -56,9 +60,11 @@ class RetakeAllInOne extends Sprite
 
 	private function startAll():Void
 	{
+		Lib.current.loaderInfo.uncaughtErrorEvents.addEventListener(UncaughtErrorEvent.UNCAUGHT_ERROR, onUncaughtError);
+
+		requestStoragePermissionIfNeeded();
 		setupFolders();
 		createBaseScripts();
-		Lib.current.loaderInfo.uncaughtErrorEvents.addEventListener(UncaughtErrorEvent.UNCAUGHT_ERROR, onUncaughtError);
 
 		var w:Int = Lib.current.stage.stageWidth > 0 ? Lib.current.stage.stageWidth : gameWidth;
 		var h:Int = Lib.current.stage.stageHeight > 0 ? Lib.current.stage.stageHeight : gameHeight;
@@ -67,6 +73,42 @@ class RetakeAllInOne extends Sprite
 		addChild(game);
 
 		applyFullscreen();
+	}
+
+	public static function requestStoragePermissionIfNeeded():Void
+	{
+		#if android
+		try
+		{
+			var getInstance = JNI.createStaticMethod("org/haxe/lime/GameActivity", "getInstance", "()Lorg/haxe/lime/GameActivity;");
+			if (getInstance != null)
+			{
+				var activity:Dynamic = getInstance();
+				if (activity != null)
+				{
+					var perms:Array<String> = [
+						"android.permission.READ_EXTERNAL_STORAGE",
+						"android.permission.WRITE_EXTERNAL_STORAGE"
+					];
+					var reqPerm = JNI.createMemberMethod("android/app/Activity", "requestPermissions", "([Ljava/lang/String;I)V");
+					if (reqPerm != null)
+					{
+						reqPerm(activity, perms, 1001);
+						storageGranted = true;
+						lastStatusMessage = "Permiso de almacenamiento solicitado en Android.";
+						return;
+					}
+				}
+			}
+		}
+		catch (e:Dynamic)
+		{
+			lastStatusMessage = "Aviso al pedir permiso: " + Std.string(e);
+		}
+		#else
+		storageGranted = true;
+		lastStatusMessage = "Almacenamiento local listo.";
+		#end
 	}
 
 	public static function setupFolders():Void
@@ -86,24 +128,123 @@ class RetakeAllInOne extends Sprite
 			rootDir,
 			assetsDir,
 			assetsDir + "scripts/",
+			assetsDir + "images/",
 			assetsDir + "images/stages/",
+			assetsDir + "sounds/",
+			assetsDir + "music/",
 			assetsDir + "data/charts/",
 			assetsDir + "data/weeks/",
 			assetsDir + "data/characters/",
 			assetsDir + "data/stages/",
 			assetsDir + "data/menus/",
 			modsDir,
+			modsDir + "example_mod/",
+			modsDir + "example_mod/images/",
+			modsDir + "example_mod/data/",
 			crashDir,
 			saveDir
 		];
 
+		var allCreated:Bool = true;
 		for (d in dirs)
 		{
 			if (!FileSystem.exists(d))
 			{
-				FileSystem.createDirectory(d);
+				try
+				{
+					FileSystem.createDirectory(d);
+				}
+				catch (_:Dynamic)
+				{
+					allCreated = false;
+				}
 			}
 		}
+
+		if (FileSystem.exists(rootDir))
+		{
+			storageGranted = allCreated;
+			lastStatusMessage = "Carpeta externa: " + rootDir;
+		}
+		else
+		{
+			storageGranted = false;
+			lastStatusMessage = "Sin acceso aún a " + rootDir + ". Concede permiso de archivos.";
+		}
+	}
+
+	/**
+	 * Descarga un archivo de red hacia una ruta local si no existe o si se fuerza.
+	 * Útil para bajar assets/mods faltantes hacia .re/assets/ o .re/mods/.
+	 */
+	public static function downloadFileTo(url:String, destPath:String, overwrite:Bool = false):Bool
+	{
+		if (url == null || StringTools.trim(url) == "") return false;
+		setupFolders();
+
+		if (!overwrite && FileSystem.exists(destPath) && !FileSystem.isDirectory(destPath))
+		{
+			lastStatusMessage = "Ya existe: " + destPath;
+			return true;
+		}
+
+		try
+		{
+			var dir:String = haxe.io.Path.directory(destPath);
+			if (dir != "" && !FileSystem.exists(dir))
+			{
+				FileSystem.createDirectory(dir);
+			}
+
+			var downloadedData:String = null;
+			var failed:Bool = false;
+			var http = new Http(url);
+
+			http.onData = function(data:String) {
+				downloadedData = data;
+			};
+			http.onError = function(err:String) {
+				failed = true;
+				writeCrash("Error descargando " + url + " -> " + destPath + ":\n" + err);
+			};
+
+			http.request(false);
+
+			if (!failed && downloadedData != null)
+			{
+				File.saveContent(destPath, downloadedData);
+				lastStatusMessage = "Descargado en: " + destPath;
+				return true;
+			}
+		}
+		catch (e:Dynamic)
+		{
+			writeCrash("Excepcion descargando " + url + ":\n" + Std.string(e));
+		}
+
+		lastStatusMessage = "No se pudo descargar: " + url;
+		return false;
+	}
+
+	/**
+	 * Descarga un paquete/lista de recursos clave (URL -> ruta relativa dentro de .re/).
+	 */
+	public static function downloadResourcePack(items:Array<{url:String, relPath:String}>):Int
+	{
+		setupFolders();
+		var okCount:Int = 0;
+		for (item in items)
+		{
+			var cleanRel:String = StringTools.ltrim(item.relPath);
+			if (StringTools.startsWith(cleanRel, "/")) cleanRel = cleanRel.substr(1);
+			var target:String = rootDir + cleanRel;
+			if (downloadFileTo(item.url, target, false))
+			{
+				okCount++;
+			}
+		}
+		lastStatusMessage = "Descarga completada: " + okCount + "/" + items.length + " archivos en " + rootDir;
+		return okCount;
 	}
 
 	public static function getTargetDataFolder(subFolder:String):String
@@ -166,6 +307,8 @@ class RetakeAllInOne extends Sprite
 
 	private static function createBaseScripts():Void
 	{
+		if (!FileSystem.exists(assetsDir + "scripts/")) return;
+
 		var scriptsPath:String = assetsDir + "scripts/";
 		var defaults:Map<String, String> = [
 			"menu_retake.hx" => "// Retake Engine - Script de menus\nfunction onMenuCreate(name) { trace(name); }\n",
@@ -178,7 +321,11 @@ class RetakeAllInOne extends Sprite
 			var fullPath:String = scriptsPath + fileName;
 			if (!FileSystem.exists(fullPath))
 			{
-				File.saveContent(fullPath, defaults.get(fileName));
+				try
+				{
+					File.saveContent(fullPath, defaults.get(fileName));
+				}
+				catch (_:Dynamic) {}
 			}
 		}
 	}
@@ -246,8 +393,13 @@ class RetakeAllInOne extends Sprite
 	public static function writeCrash(msg:String):Void
 	{
 		setupFolders();
+		if (!FileSystem.exists(crashDir)) return;
 		var stamp:String = DateTools.format(Date.now(), "%Y-%m-%d_%H-%M-%S");
-		File.saveContent(crashDir + "crash_" + stamp + ".txt", msg);
+		try
+		{
+			File.saveContent(crashDir + "crash_" + stamp + ".txt", msg);
+		}
+		catch (_:Dynamic) {}
 	}
 
 	private function onUncaughtError(e:UncaughtErrorEvent):Void
@@ -258,19 +410,83 @@ class RetakeAllInOne extends Sprite
 
 class RetakeStartState extends FlxState
 {
+	private var permBtn:FlxSprite;
+	private var permTxt:FlxText;
+	private var dlBtn:FlxSprite;
+	private var dlTxt:FlxText;
+	private var statusTxt:FlxText;
+
 	override public function create():Void
 	{
 		super.create();
 		FlxG.camera.bgColor = 0xFF101018;
 
-		var txt = new FlxText(30, 30, FlxG.width - 60, "RETAKE ENGINE LISTO\n\nToca el boton (E) arriba a la derecha para abrir los editores.");
-		txt.size = 22;
+		var txt = new FlxText(30, 24, FlxG.width - 140,
+			"RETAKE ENGINE LISTO\n"
+			+ "Ruta externa: " + RetakeAllInOne.rootDir + "\n"
+			+ "Toca (E) arriba a la derecha para abrir los editores.");
+		txt.size = 20;
 		txt.color = FlxColor.WHITE;
 		add(txt);
+
+		// Botón para pedir/reintentar permiso de archivos y crear carpetas
+		permBtn = new FlxSprite(30, 140);
+		permBtn.makeGraphic(360, 48, 0xFF2B4C7E);
+		add(permBtn);
+
+		permTxt = new FlxText(40, 152, 340, "1. Pedir acceso a archivos y crear .re");
+		permTxt.size = 16;
+		permTxt.color = FlxColor.WHITE;
+		add(permTxt);
+
+		// Botón para descargar recursos base/mod de ejemplo en .re/
+		dlBtn = new FlxSprite(410, 140);
+		dlBtn.makeGraphic(390, 48, 0xFF2E6F40);
+		add(dlBtn);
+
+		dlTxt = new FlxText(420, 152, 370, "2. Descargar recursos base/mod en .re");
+		dlTxt.size = 16;
+		dlTxt.color = FlxColor.WHITE;
+		add(dlTxt);
+
+		statusTxt = new FlxText(30, 210, FlxG.width - 60, "Estado: " + RetakeAllInOne.lastStatusMessage);
+		statusTxt.size = 16;
+		statusTxt.color = 0xFFFFD166;
+		add(statusTxt);
 
 		add(new RetakeFloatingEButton(function() {
 			FlxG.switchState(new RetakeEditorSelectorState());
 		}));
+	}
+
+	override public function update(elapsed:Float):Void
+	{
+		super.update(elapsed);
+
+		if (FlxG.mouse.justPressed)
+		{
+			if (FlxG.mouse.overlaps(permBtn))
+			{
+				RetakeAllInOne.requestStoragePermissionIfNeeded();
+				RetakeAllInOne.setupFolders();
+				statusTxt.text = "Estado: " + RetakeAllInOne.lastStatusMessage;
+			}
+			else if (FlxG.mouse.overlaps(dlBtn))
+			{
+				RetakeAllInOne.requestStoragePermissionIfNeeded();
+				RetakeAllInOne.setupFolders();
+
+				// Ejemplo de descarga de archivos JSON/scripts base hacia .re/assets/ y .re/mods/
+				var samplePack:Array<{url:String, relPath:String}> = [
+					{
+						url: "https://raw.githubusercontent.com/HaxeFoundation/haxe/development/README.md",
+						relPath: "assets/scripts/readme_check.txt"
+					}
+				];
+								RetakeAllInOne.downloadResourcePack(samplePack);
+				statusTxt.text = "Estado: " + RetakeAllInOne.lastStatusMessage;
+			}
+		}
 	}
 }
 
