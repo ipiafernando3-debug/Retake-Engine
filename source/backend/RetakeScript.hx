@@ -42,7 +42,6 @@ class RetakeScript
 		interp.variables.set("RetakeFullscreen", RetakeFullscreen);
 		interp.variables.set("RetakeShaderManager", RetakeShaderManager);
 		interp.variables.set("RetakeHeatBox", RetakeHeatBox);
-		interp.variables.set("RetakeTouchGameplay", RetakeTouchGameplay);
 		interp.variables.set("trace", function(msg:Dynamic) {
 			trace("[RetakeHX] " + Std.string(msg));
 		});
