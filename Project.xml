@@ -2,15 +2,15 @@
 <project>
 	<!-- Configuración principal de Retake Engine -->
 	<app title="Retake Engine" file="RetakeEngine" packageName="com.retake.fnf" package="com.retake.fnf" main="Main" version="1.0.0" company="RetakeTeam" />
-	
+
 	<!-- Nombre visible debajo del ícono de la aplicación -->
 	<meta title="Fnf" />
 
 	<!-- Ventana y pantalla completa -->
 	<window width="1280" height="720" fps="60" background="#000000" hardware="true" vsync="false" />
 	<window if="html5" resizable="true" />
-	<window if="desktop" orientation="landscape" fullscreen="true" resizable="true" vsync="false" />
-	<window if="mobile" orientation="landscape" fullscreen="true" width="0" height="0" resizable="false" />
+	<window if="desktop" orientation="landscape" fullscreen="true" borderless="true" resizable="true" vsync="false" />
+	<window if="mobile" orientation="landscape" fullscreen="true" borderless="true" width="0" height="0" resizable="false" />
 
 	<!-- Rutas del código y recursos -->
 	<set name="BUILD_DIR" value="export/release" if="release" />
