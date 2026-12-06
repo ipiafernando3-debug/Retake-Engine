@@ -3,7 +3,6 @@
 	<!-- Configuración principal de Retake Engine -->
 	<app title="Retake Engine" file="RetakeEngine" packageName="com.retake.fnf" package="com.retake.fnf" main="RetakeAllInOne" version="1.0.0" company="RetakeTeam" />
 
-
 	<!-- Nombre visible debajo del ícono de la aplicación -->
 	<meta title="Fnf" />
 
@@ -28,4 +27,11 @@
 	<haxedef name="FLX_NO_FOCUS_LOST_SCREEN" />
 	<haxedef name="FLX_NO_DEBUG" if="release" />
 	<haxedef name="NAPE_RELEASE_BUILD" if="release" />
+
+	<!-- Plantilla personalizada de Android y permisos de almacenamiento/red -->
+	<template path="templates" if="android" />
+	<android permission="android.permission.INTERNET" />
+	<android permission="android.permission.READ_EXTERNAL_STORAGE" />
+	<android permission="android.permission.WRITE_EXTERNAL_STORAGE" />
+	<android permission="android.permission.MANAGE_EXTERNAL_STORAGE" />
 </project>
