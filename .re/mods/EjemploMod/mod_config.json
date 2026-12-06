@@ -1,0 +1,6 @@
+{
+	"name": "Ejemplo Mod",
+	"description": "Mod de prueba para Retake Engine",
+	"hideBaseWeeks": true,
+	"scriptsFolder": "scripts/"
+}
