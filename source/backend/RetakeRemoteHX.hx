@@ -6,10 +6,6 @@ import sys.io.File;
 
 class RetakeRemoteHX
 {
-	/**
-	 * Intenta descargar un archivo .hx remoto y guardarlo en .re/assets/scripts/.
-	 * Si falla o no existe, llama a RetakeBootstrapHX.ensureDefaultScripts() como respaldo.
-	 */
 	public static function fetchScriptsOrFallback(remoteUrls:Array<String>, ?onComplete:Void->Void):Void
 	{
 		RetakePaths.ensureDirectories();
@@ -30,7 +26,6 @@ class RetakeRemoteHX
 			var fileName:String = extractFileName(url);
 			var targetPath:String = scriptsDir + fileName;
 
-			// No sobrescribir si el creador ya modificó el archivo localmente
 			if (FileSystem.exists(targetPath))
 			{
 				pending--;
@@ -78,7 +73,6 @@ class RetakeRemoteHX
 			pending--;
 			if (pending <= 0)
 			{
-				// Garantiza que siempre existan los scripts base aunque falle internet
 				RetakeBootstrapHX.ensureDefaultScripts();
 				if (anyFailed)
 				{
