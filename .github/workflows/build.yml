@@ -22,17 +22,21 @@ jobs:
       - name: Configurar Android SDK y NDK
         uses: android-actions/setup-android@v3
 
-      - name: Instalar NDK r21e y build-tools
+      - name: Instalar NDK y build-tools
         run: |
           sdkmanager --install "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;21.4.7075529"
 
-      - name: Configurar Haxe
-        uses: haxe/setup-haxe@v4
-        with:
-          haxe-version: '4.3.6'
+      - name: Instalar Haxe y Neko en Ubuntu
+        run: |
+          sudo add-apt-repository ppa:haxe/releases -y
+          sudo apt-get update
+          sudo apt-get install -y haxe neko
+          haxe -version
+          neko -version
 
       - name: Instalar librerías de Flixel
         run: |
+          mkdir -p ~/haxelib
           haxelib setup ~/haxelib
           haxelib install lime --quiet
           haxelib install openfl --quiet
