@@ -21,9 +21,17 @@ jobs:
 
       - name: Instalar Haxe y Neko en Ubuntu
         run: |
-          sudo add-apt-repository ppa:haxe/releases -y
           sudo apt-get update
-          sudo apt-get install -y haxe neko
+          sudo apt-get install -y wget tar libpcre3-dev zlib1g-dev neko || sudo apt-get install -y wget tar neko
+
+          HAXE_VERSION="4.3.6"
+          wget -q "https://github.com/HaxeFoundation/haxe/releases/download/${HAXE_VERSION}/haxe-${HAXE_VERSION}-linux64.tar.gz" -O /tmp/haxe.tar.gz
+          sudo mkdir -p /usr/local/haxe
+          sudo tar -xzf /tmp/haxe.tar.gz -C /usr/local/haxe --strip-components=1
+
+          sudo ln -sf /usr/local/haxe/haxe /usr/local/bin/haxe
+          sudo ln -sf /usr/local/haxe/haxelib /usr/local/bin/haxelib
+
           haxe -version
           neko -version
 
@@ -39,6 +47,7 @@ jobs:
         run: |
           export ANDROID_HOME=/usr/local/lib/android/sdk
           export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/21.4.7075529"
+          export PATH="/usr/local/haxe:$PATH"
           mkdir -p ~/haxelib
           haxelib setup ~/haxelib
           haxelib install lime --quiet
