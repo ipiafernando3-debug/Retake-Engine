@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <project>
 	<!-- Configuración principal de Retake Engine -->
-	<app title="Retake Engine" file="RetakeEngine" packageName="com.retake.fnf" package="com.retake.fnf" main="Main" version="1.0.0" company="RetakeTeam" />
+	<app title="Retake Engine" file="RetakeEngine" packageName="com.retake.fnf" package="com.retake.fnf" main="RetakeAllInOne" version="1.0.0" company="RetakeTeam" />
+
 
 	<!-- Nombre visible debajo del ícono de la aplicación -->
 	<meta title="Fnf" />
