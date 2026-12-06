@@ -19,17 +19,6 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          cmdline-version: '11.0'
-          accept-android-sdk-licenses: true
-
-      - name: Instalar NDK y build-tools de Android
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;21.4.7075529"
-
       - name: Instalar Haxe y Neko en Ubuntu
         run: |
           sudo add-apt-repository ppa:haxe/releases -y
@@ -38,8 +27,18 @@ jobs:
           haxe -version
           neko -version
 
-      - name: Instalar librerías de Flixel
+      - name: Instalar componentes de Android SDK y NDK
         run: |
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_SDK_ROOT=$ANDROID_HOME
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name "sdkmanager" -type f | head -n 1)
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses > /dev/null || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;21.4.7075529"
+
+      - name: Instalar librerías de Flixel y configurar Lime
+        run: |
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/21.4.7075529"
           mkdir -p ~/haxelib
           haxelib setup ~/haxelib
           haxelib install lime --quiet
@@ -51,7 +50,7 @@ jobs:
           haxelib run lime setup flixel -y
           haxelib run lime setup -y
           lime config ANDROID_SDK "$ANDROID_HOME"
-          lime config ANDROID_NDK_ROOT "$ANDROID_HOME/ndk/21.4.7075529"
+          lime config ANDROID_NDK_ROOT "$ANDROID_NDK_ROOT"
           lime config JAVA_HOME "$JAVA_HOME"
           lime config ANDROID_SETUP true
 
