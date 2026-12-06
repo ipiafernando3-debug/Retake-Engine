@@ -123,7 +123,7 @@ class RetakeAllInOne extends Sprite
 	public static function getAvailableMods():Array<String>
 	{
 		setupFolders();
-		var list:Array<String> = [""]; // "" significa Base / .re/assets/
+		var list:Array<String> = [""];
 		if (FileSystem.exists(modsDir) && FileSystem.isDirectory(modsDir))
 		{
 			for (entry in FileSystem.readDirectory(modsDir))
@@ -633,154 +633,11 @@ class AllInOneStageEditor extends FlxState
 	}
 }
 
-class AllInOneChartEditor extends FlxState
+class AllInOneMenuEditor extends FlxState
 {
-	private var notes:Array<{time:Float, lane:Int}> = [];
-	private var noteGroup:FlxTypedGroup<FlxSprite>;
-	private var hud:FlxText;
-	private var gridX:Float = 440;
-	private var laneW:Float = 100;
-
-	override public function create():Void
-	{
-		super.create();
-		FlxG.camera.bgColor = 0xFF151520;
-
-		for (i in 0...4)
-		{
-			var col = new FlxSprite(gridX + (i * laneW), 0);
-			col.makeGraphic(Std.int(laneW - 4), FlxG.height, (i % 2 == 0) ? 0xFF232332 : 0xFF1B1B28);
-			add(col);
-		}
-
-		noteGroup = new FlxTypedGroup<FlxSprite>();
-		add(noteGroup);
-
-		hud = new FlxText(20, 20, 400, "CHART EDITOR\nToca en los 4 carriles para poner notas.\n[S] Guardar");
-		hud.size = 16;
-		hud.color = FlxColor.WHITE;
-		add(hud);
-	}
-
-	override public function update(elapsed:Float):Void
-	{
-		super.update(elapsed);
-		if (FlxG.mouse.justPressed && FlxG.mouse.x >= gridX && FlxG.mouse.x < gridX + (laneW * 4))
-		{
-			var lane:Int = Math.floor((FlxG.mouse.x - gridX) / laneW);
-			notes.push({time: FlxG.mouse.y * 5, lane: lane});
-			var spr = new FlxSprite(gridX + (lane * laneW) + 10, FlxG.mouse.y - 14);
-			spr.makeGraphic(Std.int(laneW - 24), 28, 0xFFFFD166);
-			noteGroup.add(spr);
-		}
-		if (FlxG.keys.justPressed.S)
-		{
-			var outPath = RetakeAllInOne.getTargetDataFolder("charts") + "chart_retake.json";
-			RetakeAllInOne.saveJsonFile(outPath, {notes: notes});
-		}
-	}
-}
-
-class AllInOneWeekEditor extends FlxState
-{
-	private var hideBaseWeeks:Bool = true;
-	private var hud:FlxText;
-
-	override public function create():Void
-	{
-		super.create();
-		FlxG.camera.bgColor = 0xFF181522;
-		hud = new FlxText(24, 24, FlxG.width - 48, "");
-		hud.size = 20;
-		hud.color = FlxColor.WHITE;
-		add(hud);
-		refresh();
-	}
-
-	override public function update(elapsed:Float):Void
-	{
-		super.update(elapsed);
-		if (FlxG.keys.justPressed.H)
-		{
-			hideBaseWeeks = !hideBaseWeeks;
-			refresh();
-		}
-		if (FlxG.keys.justPressed.S)
-		{
-			var outPath = RetakeAllInOne.getTargetDataFolder("weeks") + "week_retake.json";
-			RetakeAllInOne.saveJsonFile(outPath, {
-				weekName: "week-retake",
-				hideBaseWeeks: hideBaseWeeks
-			});
-		}
-	}
-
-	private function refresh():Void
-	{
-		hud.text = "WEEK EDITOR\n\nhideBaseWeeks: " + (hideBaseWeeks ? "SI" : "NO") + "\n[H] Cambiar hideBaseWeeks\n[S] Guardar";
-	}
-}
-
-class AllInOneCharacterEditor extends FlxState
-{
-	private var spriteChar:FlxSprite;
-	private var offX:Float = 0;
-	private var offY:Float = 0;
-	private var hud:FlxText;
-
-	override public function create():Void
-	{
-		super.create();
-		FlxG.camera.bgColor = 0xFF1C1C28;
-		spriteChar = new FlxSprite(FlxG.width * 0.5 - 80, FlxG.height * 0.5 - 110);
-		spriteChar.makeGraphic(160, 220, 0xFF4ECDC4);
-		add(spriteChar);
-
-		hud = new FlxText(24, 24, 500, "");
-		hud.size = 18;
-		hud.color = FlxColor.WHITE;
-		add(hud);
-		refresh();
-	}
-
-	override public function update(elapsed:Float):Void
-	{
-		super.update(elapsed);
-		if (FlxG.keys.justPressed.LEFT) offX -= 5;
-		if (FlxG.keys.justPressed.RIGHT) offX += 5;
-		if (FlxG.keys.justPressed.UP) offY -= 5;
-		if (FlxG.keys.justPressed.DOWN) offY += 5;
-
-		spriteChar.x = (FlxG.width * 0.5 - 80) + offX;
-		spriteChar.y = (FlxG.height * 0.5 - 110) + offY;
-		refresh();
-
-		if (FlxG.keys.justPressed.S)
-		{
-			var outPath = RetakeAllInOne.getTargetDataFolder("characters") + "char_retake.json";
-			RetakeAllInOne.saveJsonFile(outPath, {
-				offsetX: offX,
-				offsetY: offY
-			});
-		}
-	}
-
-	private function refresh():Void
-	{
-		hud.text = "CHARACTER EDITOR\nOffset X: " + offX + " | Offset Y: " + offY + "\n[Flechas] Mover\n[S] Guardar";
-	}
-}
-
-class AllInOneStageEditor extends FlxState
-{
-	private var pieces:Array<{name:String, x:Float, y:Float}> = [
-		{name: "bg.png", x: 140, y: 90},
-		{name: "prop1.png", x: 300, y: 260},
-		{name: "prop2.png", x: 650, y: 320}
-	];
-	private var sprites:Array<FlxSprite> = [];
-	private var selected:Int = 0;
-	private var dragging:Bool = false;
+	private var menus:Array<String> = ["title", "main", "story", "freeplay"];
+	private var menuIdx:Int = 0;
+	private var boxItem:FlxText;
 	private var hud:FlxText;
 
 	override public function create():Void
