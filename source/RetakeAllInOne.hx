@@ -27,11 +27,13 @@ class RetakeAllInOne extends Sprite
 	public static var gameWidth:Int = 1280;
 	public static var gameHeight:Int = 720;
 	public static var framerate:Int = 60;
+
 	public static var rootDir:String = "";
 	public static var assetsDir:String = "";
 	public static var modsDir:String = "";
 	public static var crashDir:String = "";
 	public static var saveDir:String = "";
+	public static var activeMod:String = "";
 
 	public function new()
 	{
@@ -84,6 +86,7 @@ class RetakeAllInOne extends Sprite
 			rootDir,
 			assetsDir,
 			assetsDir + "scripts/",
+			assetsDir + "images/stages/",
 			assetsDir + "data/charts/",
 			assetsDir + "data/weeks/",
 			assetsDir + "data/characters/",
@@ -101,6 +104,64 @@ class RetakeAllInOne extends Sprite
 				FileSystem.createDirectory(d);
 			}
 		}
+	}
+
+	public static function getTargetDataFolder(subFolder:String):String
+	{
+		setupFolders();
+		var baseFolder:String = (activeMod != null && StringTools.trim(activeMod) != "")
+			? (modsDir + StringTools.trim(activeMod) + "/data/" + subFolder + "/")
+			: (assetsDir + "data/" + subFolder + "/");
+
+		if (!FileSystem.exists(baseFolder))
+		{
+			FileSystem.createDirectory(baseFolder);
+		}
+		return baseFolder;
+	}
+
+	public static function getAvailableMods():Array<String>
+	{
+		setupFolders();
+		var list:Array<String> = [""]; // "" significa Base / .re/assets/
+		if (FileSystem.exists(modsDir) && FileSystem.isDirectory(modsDir))
+		{
+			for (entry in FileSystem.readDirectory(modsDir))
+			{
+				if (FileSystem.isDirectory(modsDir + entry))
+				{
+					list.push(entry);
+				}
+			}
+		}
+		return list;
+	}
+
+	public static function loadBitmapSafe(path:String):Null<BitmapData>
+	{
+		if (path == null || StringTools.trim(path) == "") return null;
+		var candidates:Array<String> = [path];
+
+		if (activeMod != null && StringTools.trim(activeMod) != "")
+		{
+			candidates.push(modsDir + activeMod + "/images/" + path);
+			candidates.push(modsDir + activeMod + "/images/stages/" + path);
+		}
+		candidates.push(assetsDir + "images/" + path);
+		candidates.push(assetsDir + "images/stages/" + path);
+
+		for (p in candidates)
+		{
+			if (FileSystem.exists(p) && !FileSystem.isDirectory(p))
+			{
+				try
+				{
+					return BitmapData.fromFile(p);
+				}
+				catch (_:Dynamic) {}
+			}
+		}
+		return null;
 	}
 
 	private static function createBaseScripts():Void
@@ -207,7 +268,6 @@ class RetakeStartState extends FlxState
 		txt.color = FlxColor.WHITE;
 		add(txt);
 
-		// Crea y agrega el boton (E) automaticamente
 		add(new RetakeFloatingEButton(function() {
 			FlxG.switchState(new RetakeEditorSelectorState());
 		}));
@@ -256,32 +316,58 @@ class RetakeEditorSelectorState extends FlxState
 		"5. Menu Editor (Title / Main / Story / Freeplay)"
 	];
 	private var buttons:FlxTypedGroup<FlxSprite>;
+	private var modCycleBox:FlxSprite;
+	private var modCycleText:FlxText;
+	private var modsList:Array<String>;
+	private var modIndex:Int = 0;
 
 	override public function create():Void
 	{
 		super.create();
 		FlxG.camera.bgColor = 0xFF141420;
 
+		modsList = RetakeAllInOne.getAvailableMods();
+		var foundIdx = modsList.indexOf(RetakeAllInOne.activeMod);
+		if (foundIdx != -1) modIndex = foundIdx;
+
 		var title = new FlxText(24, 20, FlxG.width - 48, "EDITORES DE RETAKE ENGINE - TOCA UNO PARA ABRIR");
 		title.size = 22;
 		title.color = FlxColor.WHITE;
 		add(title);
+
+		modCycleBox = new FlxSprite(24, 54);
+		modCycleBox.makeGraphic(480, 34, 0xFF33334D);
+		add(modCycleBox);
+
+		modCycleText = new FlxText(34, 60, 460, "");
+		modCycleText.size = 15;
+		modCycleText.color = 0xFFFFD166;
+		add(modCycleText);
+		refreshModLabel();
 
 		buttons = new FlxTypedGroup<FlxSprite>();
 		add(buttons);
 
 		for (i in 0...names.length)
 		{
-			var y:Float = 80 + (i * 80);
+			var y:Float = 104 + (i * 76);
 			var btn = new FlxSprite(24, y);
-			btn.makeGraphic(Std.int(Math.min(780, FlxG.width - 48)), 64, 0xFF26263A);
+			btn.makeGraphic(Std.int(Math.min(780, FlxG.width - 48)), 62, 0xFF26263A);
 			buttons.add(btn);
 
-			var t = new FlxText(40, y + 18, 740, names[i]);
+			var t = new FlxText(40, y + 17, 740, names[i]);
 			t.size = 20;
 			t.color = FlxColor.WHITE;
 			add(t);
 		}
+	}
+
+	private function refreshModLabel():Void
+	{
+		var current = modsList[modIndex];
+		RetakeAllInOne.activeMod = (current != null) ? current : "";
+		var destino = RetakeAllInOne.activeMod == "" ? "Base (.re/assets/)" : "Mod: " + RetakeAllInOne.activeMod;
+		modCycleText.text = "Destino guardado: " + destino + "  [Toca aqui para cambiar]";
 	}
 
 	override public function update(elapsed:Float):Void
@@ -289,6 +375,13 @@ class RetakeEditorSelectorState extends FlxState
 		super.update(elapsed);
 		if (FlxG.mouse.justPressed)
 		{
+			if (FlxG.mouse.overlaps(modCycleBox))
+			{
+				modIndex = (modIndex + 1) % modsList.length;
+				refreshModLabel();
+				return;
+			}
+
 			for (i in 0...buttons.length)
 			{
 				if (FlxG.mouse.overlaps(buttons.members[i]))
@@ -336,7 +429,7 @@ class AllInOneChartEditor extends FlxState
 		noteGroup = new FlxTypedGroup<FlxSprite>();
 		add(noteGroup);
 
-		hud = new FlxText(20, 20, 400, "CHART EDITOR\nToca en los 4 carriles para poner notas.\n[S] Guardar en .re/assets/data/charts/");
+		hud = new FlxText(20, 20, 400, "CHART EDITOR\nToca en los 4 carriles para poner notas.\n[S] Guardar");
 		hud.size = 16;
 		hud.color = FlxColor.WHITE;
 		add(hud);
@@ -355,7 +448,8 @@ class AllInOneChartEditor extends FlxState
 		}
 		if (FlxG.keys.justPressed.S)
 		{
-			RetakeAllInOne.saveJsonFile(RetakeAllInOne.assetsDir + "data/charts/chart_retake.json", {notes: notes});
+			var outPath = RetakeAllInOne.getTargetDataFolder("charts") + "chart_retake.json";
+			RetakeAllInOne.saveJsonFile(outPath, {notes: notes});
 		}
 	}
 }
@@ -386,7 +480,8 @@ class AllInOneWeekEditor extends FlxState
 		}
 		if (FlxG.keys.justPressed.S)
 		{
-			RetakeAllInOne.saveJsonFile(RetakeAllInOne.assetsDir + "data/weeks/week_retake.json", {
+			var outPath = RetakeAllInOne.getTargetDataFolder("weeks") + "week_retake.json";
+			RetakeAllInOne.saveJsonFile(outPath, {
 				weekName: "week-retake",
 				hideBaseWeeks: hideBaseWeeks
 			});
@@ -395,7 +490,7 @@ class AllInOneWeekEditor extends FlxState
 
 	private function refresh():Void
 	{
-		hud.text = "WEEK EDITOR\n\nhideBaseWeeks: " + (hideBaseWeeks ? "SI" : "NO") + "\n[H] Cambiar hideBaseWeeks\n[S] Guardar en .re/assets/data/weeks/";
+		hud.text = "WEEK EDITOR\n\nhideBaseWeeks: " + (hideBaseWeeks ? "SI" : "NO") + "\n[H] Cambiar hideBaseWeeks\n[S] Guardar";
 	}
 }
 
@@ -435,7 +530,8 @@ class AllInOneCharacterEditor extends FlxState
 
 		if (FlxG.keys.justPressed.S)
 		{
-			RetakeAllInOne.saveJsonFile(RetakeAllInOne.assetsDir + "data/characters/char_retake.json", {
+			var outPath = RetakeAllInOne.getTargetDataFolder("characters") + "char_retake.json";
+			RetakeAllInOne.saveJsonFile(outPath, {
 				offsetX: offX,
 				offsetY: offY
 			});
@@ -444,16 +540,16 @@ class AllInOneCharacterEditor extends FlxState
 
 	private function refresh():Void
 	{
-		hud.text = "CHARACTER EDITOR\nOffset X: " + offX + " | Offset Y: " + offY + "\n[Flechas] Mover\n[S] Guardar en .re/assets/data/characters/";
+		hud.text = "CHARACTER EDITOR\nOffset X: " + offX + " | Offset Y: " + offY + "\n[Flechas] Mover\n[S] Guardar";
 	}
 }
 
 class AllInOneStageEditor extends FlxState
 {
 	private var pieces:Array<{name:String, x:Float, y:Float}> = [
-		{name: "bg", x: 140, y: 90},
-		{name: "prop1", x: 300, y: 260},
-		{name: "prop2", x: 650, y: 320}
+		{name: "bg.png", x: 140, y: 90},
+		{name: "prop1.png", x: 300, y: 260},
+		{name: "prop2.png", x: 650, y: 320}
 	];
 	private var sprites:Array<FlxSprite> = [];
 	private var selected:Int = 0;
@@ -469,15 +565,23 @@ class AllInOneStageEditor extends FlxState
 		{
 			var p = pieces[i];
 			var s = new FlxSprite(p.x, p.y);
-			var w = (i == 0) ? 900 : 180;
-			var h = (i == 0) ? 500 : 130;
-			var col = (i == 0) ? 0xFF232738 : (i == 1 ? 0xFFFFD166 : 0xFF06D6A0);
-			s.makeGraphic(w, h, col);
+			var bmp = RetakeAllInOne.loadBitmapSafe(p.name);
+			if (bmp != null)
+			{
+				s.loadGraphic(bmp);
+			}
+			else
+			{
+				var w = (i == 0) ? 900 : 180;
+				var h = (i == 0) ? 500 : 130;
+				var col = (i == 0) ? 0xFF232738 : (i == 1 ? 0xFFFFD166 : 0xFF06D6A0);
+				s.makeGraphic(w, h, col);
+			}
 			add(s);
 			sprites.push(s);
 		}
 
-		hud = new FlxText(20, 20, 600, "");
+		hud = new FlxText(20, 20, 620, "");
 		hud.size = 16;
 		hud.color = FlxColor.WHITE;
 		add(hud);
@@ -518,13 +622,241 @@ class AllInOneStageEditor extends FlxState
 
 		if (FlxG.keys.justPressed.S)
 		{
-			RetakeAllInOne.saveJsonFile(RetakeAllInOne.assetsDir + "data/stages/stage_retake.json", {pieces: pieces});
+			var outPath = RetakeAllInOne.getTargetDataFolder("stages") + "stage_retake.json";
+			RetakeAllInOne.saveJsonFile(outPath, {pieces: pieces});
 		}
 	}
 
 	private function refresh():Void
 	{
-		hud.text = "STAGE EDITOR (TIEMPO REAL)\nArrastra el fondo o las piezas en vivo.\nPieza: " + pieces[selected].name + " (" + pieces[selected].x + ", " + pieces[selected].y + ")\n[S] Guardar en .re/assets/data/stages/";
+		hud.text = "STAGE EDITOR (TIEMPO REAL)\nArrastra el fondo o las piezas en vivo (soporta PNG en .re/images/stages/ o del mod).\nPieza: " + pieces[selected].name + " (" + pieces[selected].x + ", " + pieces[selected].y + ")\n[S] Guardar";
+	}
+}
+
+class AllInOneChartEditor extends FlxState
+{
+	private var notes:Array<{time:Float, lane:Int}> = [];
+	private var noteGroup:FlxTypedGroup<FlxSprite>;
+	private var hud:FlxText;
+	private var gridX:Float = 440;
+	private var laneW:Float = 100;
+
+	override public function create():Void
+	{
+		super.create();
+		FlxG.camera.bgColor = 0xFF151520;
+
+		for (i in 0...4)
+		{
+			var col = new FlxSprite(gridX + (i * laneW), 0);
+			col.makeGraphic(Std.int(laneW - 4), FlxG.height, (i % 2 == 0) ? 0xFF232332 : 0xFF1B1B28);
+			add(col);
+		}
+
+		noteGroup = new FlxTypedGroup<FlxSprite>();
+		add(noteGroup);
+
+		hud = new FlxText(20, 20, 400, "CHART EDITOR\nToca en los 4 carriles para poner notas.\n[S] Guardar");
+		hud.size = 16;
+		hud.color = FlxColor.WHITE;
+		add(hud);
+	}
+
+	override public function update(elapsed:Float):Void
+	{
+		super.update(elapsed);
+		if (FlxG.mouse.justPressed && FlxG.mouse.x >= gridX && FlxG.mouse.x < gridX + (laneW * 4))
+		{
+			var lane:Int = Math.floor((FlxG.mouse.x - gridX) / laneW);
+			notes.push({time: FlxG.mouse.y * 5, lane: lane});
+			var spr = new FlxSprite(gridX + (lane * laneW) + 10, FlxG.mouse.y - 14);
+			spr.makeGraphic(Std.int(laneW - 24), 28, 0xFFFFD166);
+			noteGroup.add(spr);
+		}
+		if (FlxG.keys.justPressed.S)
+		{
+			var outPath = RetakeAllInOne.getTargetDataFolder("charts") + "chart_retake.json";
+			RetakeAllInOne.saveJsonFile(outPath, {notes: notes});
+		}
+	}
+}
+
+class AllInOneWeekEditor extends FlxState
+{
+	private var hideBaseWeeks:Bool = true;
+	private var hud:FlxText;
+
+	override public function create():Void
+	{
+		super.create();
+		FlxG.camera.bgColor = 0xFF181522;
+		hud = new FlxText(24, 24, FlxG.width - 48, "");
+		hud.size = 20;
+		hud.color = FlxColor.WHITE;
+		add(hud);
+		refresh();
+	}
+
+	override public function update(elapsed:Float):Void
+	{
+		super.update(elapsed);
+		if (FlxG.keys.justPressed.H)
+		{
+			hideBaseWeeks = !hideBaseWeeks;
+			refresh();
+		}
+		if (FlxG.keys.justPressed.S)
+		{
+			var outPath = RetakeAllInOne.getTargetDataFolder("weeks") + "week_retake.json";
+			RetakeAllInOne.saveJsonFile(outPath, {
+				weekName: "week-retake",
+				hideBaseWeeks: hideBaseWeeks
+			});
+		}
+	}
+
+	private function refresh():Void
+	{
+		hud.text = "WEEK EDITOR\n\nhideBaseWeeks: " + (hideBaseWeeks ? "SI" : "NO") + "\n[H] Cambiar hideBaseWeeks\n[S] Guardar";
+	}
+}
+
+class AllInOneCharacterEditor extends FlxState
+{
+	private var spriteChar:FlxSprite;
+	private var offX:Float = 0;
+	private var offY:Float = 0;
+	private var hud:FlxText;
+
+	override public function create():Void
+	{
+		super.create();
+		FlxG.camera.bgColor = 0xFF1C1C28;
+		spriteChar = new FlxSprite(FlxG.width * 0.5 - 80, FlxG.height * 0.5 - 110);
+		spriteChar.makeGraphic(160, 220, 0xFF4ECDC4);
+		add(spriteChar);
+
+		hud = new FlxText(24, 24, 500, "");
+		hud.size = 18;
+		hud.color = FlxColor.WHITE;
+		add(hud);
+		refresh();
+	}
+
+	override public function update(elapsed:Float):Void
+	{
+		super.update(elapsed);
+		if (FlxG.keys.justPressed.LEFT) offX -= 5;
+		if (FlxG.keys.justPressed.RIGHT) offX += 5;
+		if (FlxG.keys.justPressed.UP) offY -= 5;
+		if (FlxG.keys.justPressed.DOWN) offY += 5;
+
+		spriteChar.x = (FlxG.width * 0.5 - 80) + offX;
+		spriteChar.y = (FlxG.height * 0.5 - 110) + offY;
+		refresh();
+
+		if (FlxG.keys.justPressed.S)
+		{
+			var outPath = RetakeAllInOne.getTargetDataFolder("characters") + "char_retake.json";
+			RetakeAllInOne.saveJsonFile(outPath, {
+				offsetX: offX,
+				offsetY: offY
+			});
+		}
+	}
+
+	private function refresh():Void
+	{
+		hud.text = "CHARACTER EDITOR\nOffset X: " + offX + " | Offset Y: " + offY + "\n[Flechas] Mover\n[S] Guardar";
+	}
+}
+
+class AllInOneStageEditor extends FlxState
+{
+	private var pieces:Array<{name:String, x:Float, y:Float}> = [
+		{name: "bg.png", x: 140, y: 90},
+		{name: "prop1.png", x: 300, y: 260},
+		{name: "prop2.png", x: 650, y: 320}
+	];
+	private var sprites:Array<FlxSprite> = [];
+	private var selected:Int = 0;
+	private var dragging:Bool = false;
+	private var hud:FlxText;
+
+	override public function create():Void
+	{
+		super.create();
+		FlxG.camera.bgColor = 0xFF101016;
+
+		for (i in 0...pieces.length)
+		{
+			var p = pieces[i];
+			var s = new FlxSprite(p.x, p.y);
+			var bmp = RetakeAllInOne.loadBitmapSafe(p.name);
+			if (bmp != null)
+			{
+				s.loadGraphic(bmp);
+			}
+			else
+			{
+				var w = (i == 0) ? 900 : 180;
+				var h = (i == 0) ? 500 : 130;
+				var col = (i == 0) ? 0xFF232738 : (i == 1 ? 0xFFFFD166 : 0xFF06D6A0);
+				s.makeGraphic(w, h, col);
+			}
+			add(s);
+			sprites.push(s);
+		}
+
+		hud = new FlxText(20, 20, 620, "");
+		hud.size = 16;
+		hud.color = FlxColor.WHITE;
+		add(hud);
+		refresh();
+	}
+
+	override public function update(elapsed:Float):Void
+	{
+		super.update(elapsed);
+
+		if (FlxG.mouse.justPressed)
+		{
+			var idx:Int = sprites.length - 1;
+			while (idx >= 0)
+			{
+				if (FlxG.mouse.overlaps(sprites[idx]))
+				{
+					selected = idx;
+					dragging = true;
+					break;
+				}
+				idx--;
+			}
+		}
+
+		if (dragging && FlxG.mouse.pressed && selected >= 0)
+		{
+			pieces[selected].x = Math.round(FlxG.mouse.x - sprites[selected].width * 0.5);
+			pieces[selected].y = Math.round(FlxG.mouse.y - sprites[selected].height * 0.5);
+			sprites[selected].setPosition(pieces[selected].x, pieces[selected].y);
+			refresh();
+		}
+
+		if (FlxG.mouse.justReleased)
+		{
+			dragging = false;
+		}
+
+		if (FlxG.keys.justPressed.S)
+		{
+			var outPath = RetakeAllInOne.getTargetDataFolder("stages") + "stage_retake.json";
+			RetakeAllInOne.saveJsonFile(outPath, {pieces: pieces});
+		}
+	}
+
+	private function refresh():Void
+	{
+		hud.text = "STAGE EDITOR (TIEMPO REAL)\nArrastra el fondo o las piezas en vivo (soporta PNG en .re/images/stages/ o del mod).\nPieza: " + pieces[selected].name + " (" + pieces[selected].x + ", " + pieces[selected].y + ")\n[S] Guardar";
 	}
 }
 
@@ -572,7 +904,8 @@ class AllInOneMenuEditor extends FlxState
 		if (FlxG.keys.justPressed.S)
 		{
 			var currentMenu:String = menus[menuIdx];
-			RetakeAllInOne.saveJsonFile(RetakeAllInOne.assetsDir + "data/menus/" + currentMenu + "_menu.json", {
+			var outPath = RetakeAllInOne.getTargetDataFolder("menus") + currentMenu + "_menu.json";
+			RetakeAllInOne.saveJsonFile(outPath, {
 				menu: currentMenu,
 				x: boxItem.x,
 				y: boxItem.y
