@@ -1,4 +1,4 @@
-# Carpetas de compilación y salidas
+# Salidas de compilación
 export/
 Export/
 bin/
@@ -8,11 +8,11 @@ obj/
 *.aab
 *.ipa
 
-# Librerías locales y caché
+# Librerías y caché local
 .haxelib/
 .vscode/
 *.log
 
-# Carpetas externas del usuario/mod si se generan dentro del repo
+# Carpetas dinámicas del usuario
 .re/crash/
 .re/save/
